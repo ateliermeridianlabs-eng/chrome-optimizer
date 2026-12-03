@@ -104,7 +104,6 @@
         if (/^\/call(\/|$)/.test(p)) set("data-rb-igBoring", false);
       },
       extraScan: function () {
-        hideNotes();
         hideReelMsgs();
         boxBubbles();
         compactInbox();
@@ -249,28 +248,6 @@
   }
 
 
-  // ---------- Instagram Notes tray ----------
-  // No stable selector: find the "Your note"/"Share a note" label and hide the smallest-text container
-  // around it that does not include any chat in the inbox list.
-  var NOTE_RE = /^(your note|share a note|note\.\.\.|notes|leave a note)$/i;
-  function hideNotes() {
-    if (!/^\/direct\//.test(location.pathname)) return;
-    var nodes = document.querySelectorAll("span, div");
-    for (var i = 0; i < nodes.length; i++) {
-      var n = nodes[i];
-      if (n.childElementCount > 1 || n.closest("[data-rb-hidden]")) continue;
-      var t = n.textContent; if (!t || t.length > 20 || !NOTE_RE.test(t.trim())) continue;
-      var node = n, best = n;
-      for (var d = 0; d < 6 && node.parentElement; d++) {
-        var par = node.parentElement;
-        if (par === document.body || par.tagName === "MAIN" || par.textContent.length > 600 ||
-            par.querySelector('a[href^="/direct/t/"], [role="listitem"], [role="list"], textarea, [contenteditable="true"]')) break;
-        best = par; node = par;
-      }
-      best.setAttribute("data-rb-hidden", "");
-    }
-  }
-
   // ---------- Instagram: shared reels inside chats ----------
   // A shared reel may render as a card without a /reel/ link. Detect the reel icon or label and hide its card.
   function hideReelMsgs() {
@@ -354,7 +331,7 @@
   }
 
   // ---------- Instagram: compact chat list ----------
-  // Left column: drop the Notes area between Search and "Messages"; list shows names only,
+  // Left column: the Notes tray stays (so you can post a note with music); list shows names only,
   // and only chats with unread messages (plus the one that is open). Other chats: use Search.
   function leafWith(re, root) {
     var c = (root || document).querySelectorAll("span, h1, h2, div, a");
@@ -379,23 +356,12 @@
       for (var q = 0; q < 4 && a.parentElement; q++) { a = a.parentElement; if (a.querySelector("input, textarea, [contenteditable='true']")) return; if (leafWith(/^requests?( \(\d+\))?$/i, a)) { head = n; return; } }
     });
     if (!head) return;
-    // 1) hide every block above "Messages" up to (not including) the search box
-    var node = head;
-    for (var d = 0; d < 10 && node.parentElement && node.tagName !== "MAIN"; d++) {
-      var stop = false;
-      for (var sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
-        if (sib.querySelector('input, [role="textbox"], [contenteditable="true"]') || /^input$/i.test(sib.tagName)) { stop = true; break; }
-        if (!sib.hasAttribute("data-rb-hidden")) sib.setAttribute("data-rb-hidden", "");
-      }
-      if (stop) break;
-      node = node.parentElement;
-    }
-    // 2) list = deepest element after the heading whose children are 3+ rows that each have an avatar + text
+    // list = deepest element after the heading whose children are 3+ rows that each have an avatar + text
     var col = head.parentElement, list = null;
     for (var u = 0; u < 8 && col && !list; u++, col = col.parentElement) {
       var cands = col.querySelectorAll("div, ul");
       for (var i = cands.length - 1; i >= 0; i--) {
-        // must come after the heading (the hidden Notes list comes before it)
+        // must come after the heading (the Notes tray comes before it)
         if (!(head.compareDocumentPosition(cands[i]) & Node.DOCUMENT_POSITION_FOLLOWING) || cands[i].closest("[data-rb-hidden]")) continue;
         var k = cands[i].children, rows = 0;
         // avatars load lazily, so a row is "has a button/link/img and some text"
